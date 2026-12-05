@@ -1,5 +1,5 @@
-import { BINARY_SEARCH_CARD } from '../shared/conceptCard';
-import type { ConversationTurn, SessionState } from '../shared/types';
+import { BINARY_SEARCH_CARD } from '../shared/conceptCard.js';
+import type { ConversationTurn, SessionState } from '../shared/types.js';
 
 export const TUTOR_SYSTEM_PROMPT = `You are an intelligent educational tutor specialising in the supplied Binary Search learning material.
 

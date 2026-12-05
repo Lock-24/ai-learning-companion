@@ -1,17 +1,17 @@
-import type { AiEvaluator } from './geminiClient';
+import type { AiEvaluator } from './geminiClient.js';
 import {
   DoubtValidationError,
   handleDoubtQuestion,
   type DoubtEvaluator,
-} from './doubtAssistant';
-import { checkRateLimit } from './rateLimit';
-import { parseCookieToken, resolveSession, verifySessionToken } from './sessionStore';
+} from './doubtAssistant.js';
+import { checkRateLimit } from './rateLimit.js';
+import { parseCookieToken, resolveSession, verifySessionToken } from './sessionStore.js';
 import {
   TutorValidationError,
   handleResetSession,
   handleShowSolution,
   handleTutorTurn,
-} from './tutorEngine';
+} from './tutorEngine.js';
 
 export interface ApiRequestLike {
   method?: string;
@@ -78,18 +78,36 @@ function applySecurityHeaders(res: ApiResponseLike): void {
   res.setHeader('Cache-Control', 'no-store');
 }
 
+function sendErrorJson(
+  res: ApiResponseLike,
+  statusCode: number,
+  code: string,
+  message: string
+): void {
+  res.status(statusCode).json({
+    success: false,
+    error: {
+      code,
+      message,
+    },
+  });
+}
+
 function enforcePostAndRateLimit(req: ApiRequestLike, res: ApiResponseLike): boolean {
   applySecurityHeaders(res);
   if (req.method !== 'POST') {
-    res.status(405).json({ error: 'Method not allowed. Use POST.' });
+    sendErrorJson(res, 405, 'METHOD_NOT_ALLOWED', 'Method not allowed. Use POST.');
     return false;
   }
   const rate = checkRateLimit(getClientIp(req));
   if (!rate.allowed) {
     res.setHeader('Retry-After', String(rate.retryAfterSeconds));
-    res.status(429).json({
-      error: `Too many requests. Please wait ${rate.retryAfterSeconds} seconds before trying again.`,
-    });
+    sendErrorJson(
+      res,
+      429,
+      'RATE_LIMIT_EXCEEDED',
+      `Too many requests. Please wait ${rate.retryAfterSeconds} seconds before trying again.`
+    );
     return false;
   }
   return true;
@@ -110,23 +128,34 @@ export async function handleTutorHttp(
 
     const resolved = resolveSession({ sessionId, sessionToken, cookieHeader });
     if (resolved.isRetiredError) {
-      res.status(409).json({
-        error: 'This learning run has been reset. Please use the new session to continue.',
-      });
+      sendErrorJson(
+        res,
+        409,
+        'SESSION_RETIRED',
+        'This learning run has been reset. Please use the new session to continue.'
+      );
       return;
     }
 
     const result = await handleTutorTurn(resolved.session, body.message, evaluator);
     setSessionCookie(res, result.sessionToken);
-    res.status(200).json(result);
+    res.status(200).json({
+      success: true,
+      answer: result.message,
+      ...result,
+    });
   } catch (err) {
     if (err instanceof TutorValidationError) {
-      res.status(err.statusCode).json({ error: err.message });
+      const code = err.statusCode === 409 ? 'SESSION_COMPLETED' : 'VALIDATION_ERROR';
+      sendErrorJson(res, err.statusCode, code, err.message);
       return;
     }
-    res.status(500).json({
-      error: 'An unexpected server error occurred while evaluating your response.',
-    });
+    sendErrorJson(
+      res,
+      500,
+      'GEMINI_API_ERROR',
+      'An unexpected server error occurred while evaluating your response.'
+    );
   }
 }
 
@@ -144,23 +173,34 @@ export async function handleSolutionHttp(
 
     const resolved = resolveSession({ sessionId, sessionToken, cookieHeader });
     if (resolved.isRetiredError) {
-      res.status(409).json({
-        error: 'This learning run has been reset. Please start a new run first.',
-      });
+      sendErrorJson(
+        res,
+        409,
+        'SESSION_RETIRED',
+        'This learning run has been reset. Please use the new session to continue.'
+      );
       return;
     }
 
     const result = handleShowSolution(resolved.session);
     setSessionCookie(res, result.sessionToken);
-    res.status(200).json(result);
+    res.status(200).json({
+      success: true,
+      answer: result.message,
+      ...result,
+    });
   } catch (err) {
     if (err instanceof TutorValidationError) {
-      res.status(err.statusCode).json({ error: err.message });
+      const code = err.statusCode === 409 ? 'SESSION_COMPLETED' : 'VALIDATION_ERROR';
+      sendErrorJson(res, err.statusCode, code, err.message);
       return;
     }
-    res.status(500).json({
-      error: 'An unexpected server error occurred while loading the worked solution.',
-    });
+    sendErrorJson(
+      res,
+      500,
+      'INTERNAL_SERVER_ERROR',
+      'An unexpected server error occurred while loading the worked solution.'
+    );
   }
 }
 
@@ -181,26 +221,37 @@ export async function handleResetHttp(
 
     const result = handleResetSession(oldSessionId);
     setSessionCookie(res, result.sessionToken);
-    res.status(200).json(result);
-  } catch {
-    res.status(500).json({
-      error: 'Unable to reset the learning session right now.',
+    res.status(200).json({
+      success: true,
+      ...result,
     });
+  } catch {
+    sendErrorJson(
+      res,
+      500,
+      'INTERNAL_SERVER_ERROR',
+      'Unable to reset the learning session right now.'
+    );
   }
 }
 
 export function handleHealthHttp(req: ApiRequestLike, res: ApiResponseLike): void {
   applySecurityHeaders(res);
   if (req.method !== 'GET') {
-    res.status(405).json({ error: 'Method not allowed. Use GET.' });
+    sendErrorJson(res, 405, 'METHOD_NOT_ALLOWED', 'Method not allowed. Use GET.');
     return;
   }
-  const key = process.env.GEMINI_API_KEY?.trim();
-  res.status(200).json({
-    status: 'ok',
-    aiConfigured: Boolean(key && key !== 'your_gemini_api_key_here'),
-    model: process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite',
-  });
+  try {
+    const key = process.env.GEMINI_API_KEY?.trim();
+    res.status(200).json({
+      success: true,
+      status: 'ok',
+      aiConfigured: Boolean(key && key !== 'your_gemini_api_key_here'),
+      model: process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite',
+    });
+  } catch {
+    sendErrorJson(res, 500, 'INTERNAL_SERVER_ERROR', 'Health check failed.');
+  }
 }
 
 export async function handleDoubtHttp(
@@ -213,14 +264,20 @@ export async function handleDoubtHttp(
   try {
     const body = parseBody(req);
     const result = await handleDoubtQuestion(body.question, body.history, evaluator);
-    res.status(200).json(result);
+    res.status(200).json({
+      success: true,
+      ...result,
+    });
   } catch (err) {
     if (err instanceof DoubtValidationError) {
-      res.status(err.statusCode).json({ error: err.message });
+      sendErrorJson(res, err.statusCode, 'VALIDATION_ERROR', err.message);
       return;
     }
-    res.status(500).json({
-      error: 'An unexpected server error occurred while answering your question.',
-    });
+    sendErrorJson(
+      res,
+      500,
+      'GEMINI_API_ERROR',
+      'An unexpected server error occurred while answering your question.'
+    );
   }
 }

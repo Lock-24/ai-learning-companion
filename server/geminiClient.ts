@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { TUTOR_SYSTEM_PROMPT, buildTutorUserPrompt, type TurnContextForPrompt } from './prompt';
-import { containsPromptLeak } from './inputGuard';
+import { TUTOR_SYSTEM_PROMPT, buildTutorUserPrompt, type TurnContextForPrompt } from './prompt.js';
+import { containsPromptLeak } from './inputGuard.js';
 
 export const AiTutorOutputSchema = z.object({
   classification: z.enum(['answer', 'off_topic', 'prompt_injection']),

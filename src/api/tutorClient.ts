@@ -7,12 +7,33 @@ import type {
 
 export class ApiClientError extends Error {
   public readonly statusCode: number;
+  public readonly code?: string;
 
-  constructor(message: string, statusCode: number) {
+  constructor(message: string, statusCode: number, code?: string) {
     super(message);
     this.name = 'ApiClientError';
     this.statusCode = statusCode;
+    this.code = code;
   }
+}
+
+function extractApiError(data: unknown, statusCode: number): { message: string; code?: string } {
+  if (data && typeof data === 'object' && 'error' in data) {
+    const errVal = (data as { error: unknown }).error;
+    if (typeof errVal === 'string') {
+      return { message: errVal };
+    }
+    if (errVal && typeof errVal === 'object') {
+      const errObj = errVal as { message?: unknown; code?: unknown };
+      if (typeof errObj.message === 'string') {
+        return {
+          message: errObj.message,
+          code: typeof errObj.code === 'string' ? errObj.code : undefined,
+        };
+      }
+    }
+  }
+  return { message: `Request failed with status ${statusCode}.` };
 }
 
 async function postJson<T>(url: string, body: Record<string, unknown>): Promise<T> {
@@ -25,19 +46,29 @@ async function postJson<T>(url: string, body: Record<string, unknown>): Promise<
     body: JSON.stringify(body),
   });
 
+  const rawText = await response.text();
   let data: unknown = null;
-  try {
-    data = await response.json();
-  } catch {
-    throw new ApiClientError('Received an unreadable response from the server.', response.status);
+  if (rawText.trim().length > 0) {
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      throw new ApiClientError(
+        `Server returned a non-JSON response (HTTP ${response.status}).`,
+        response.status,
+        'INVALID_JSON_RESPONSE'
+      );
+    }
+  } else {
+    throw new ApiClientError(
+      `Server returned an empty response (HTTP ${response.status}).`,
+      response.status,
+      'EMPTY_RESPONSE'
+    );
   }
 
-  if (!response.ok) {
-    const errMsg =
-      data && typeof data === 'object' && 'error' in data && typeof data.error === 'string'
-        ? data.error
-        : `Request failed with status ${response.status}.`;
-    throw new ApiClientError(errMsg, response.status);
+  if (!response.ok || (data && typeof data === 'object' && (data as { success?: unknown }).success === false)) {
+    const extracted = extractApiError(data, response.status);
+    throw new ApiClientError(extracted.message, response.status, extracted.code);
   }
 
   return data as T;

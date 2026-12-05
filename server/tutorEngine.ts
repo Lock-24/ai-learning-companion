@@ -1,4 +1,4 @@
-import { REFERENCE_SOLUTION } from '../shared/conceptCard';
+import { REFERENCE_SOLUTION } from '../shared/conceptCard.js';
 import type {
   LearningStatus,
   ProviderMode,
@@ -6,22 +6,22 @@ import type {
   TutorApiResponse,
   UnderstandingLevel,
   UnderstandingSummary,
-} from '../shared/types';
+} from '../shared/types.js';
 import {
   AiProviderError,
   callGeminiEvaluator,
   type AiEvaluator,
   type AiTutorOutput,
-} from './geminiClient';
-import { runFallbackEvaluator } from './fallbackEvaluator';
+} from './geminiClient.js';
+import { runFallbackEvaluator } from './fallbackEvaluator.js';
 import {
   detectExplicitSolutionRequest,
   detectObviousOffTopic,
   detectPromptInjection,
   isEmptyInput,
   sanitizeAndValidateInput,
-} from './inputGuard';
-import { saveSession, createFreshSession, retireSession } from './sessionStore';
+} from './inputGuard.js';
+import { saveSession, createFreshSession, retireSession } from './sessionStore.js';
 
 export const MAX_TURNS = 3;
 export const MAX_HINTS = 2;

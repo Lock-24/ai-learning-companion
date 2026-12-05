@@ -1,7 +1,7 @@
-import type { TurnContextForPrompt } from './prompt';
-import type { AiTutorOutput } from './geminiClient';
-import { detectObviousOffTopic, detectPromptInjection } from './inputGuard';
-import { REFERENCE_SOLUTION } from '../shared/conceptCard';
+import type { TurnContextForPrompt } from './prompt.js';
+import type { AiTutorOutput } from './geminiClient.js';
+import { detectObviousOffTopic, detectPromptInjection } from './inputGuard.js';
+import { REFERENCE_SOLUTION } from '../shared/conceptCard.js';
 
 /**
  * Clearly labelled rule-based fallback used ONLY when the Generative AI provider

@@ -1,4 +1,4 @@
-import type { ReferenceSolution } from './types';
+import type { ReferenceSolution } from './types.js';
 
 export const BINARY_SEARCH_CARD = {
   topic: 'Binary Search',

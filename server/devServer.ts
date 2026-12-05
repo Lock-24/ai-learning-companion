@@ -2,15 +2,15 @@ import 'dotenv/config';
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { AiEvaluator } from './geminiClient';
-import type { DoubtEvaluator } from './doubtAssistant';
+import type { AiEvaluator } from './geminiClient.js';
+import type { DoubtEvaluator } from './doubtAssistant.js';
 import {
   handleDoubtHttp,
   handleHealthHttp,
   handleResetHttp,
   handleSolutionHttp,
   handleTutorHttp,
-} from './httpHandlers';
+} from './httpHandlers.js';
 
 export function createApp(
   customEvaluator?: AiEvaluator,

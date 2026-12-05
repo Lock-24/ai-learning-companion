@@ -1,14 +1,14 @@
 import { z } from 'zod';
-import { BINARY_SEARCH_CARD } from '../shared/conceptCard';
-import type { DoubtApiResponse, DoubtHistoryItem } from '../shared/types';
-import { AiProviderError, callGeminiStructured } from './geminiClient';
+import { BINARY_SEARCH_CARD } from '../shared/conceptCard.js';
+import type { DoubtApiResponse, DoubtHistoryItem } from '../shared/types.js';
+import { AiProviderError, callGeminiStructured } from './geminiClient.js';
 import {
   containsPromptLeak,
   detectObviousOffTopic,
   detectPromptInjection,
   isEmptyInput,
   sanitizeAndValidateInput,
-} from './inputGuard';
+} from './inputGuard.js';
 
 export const DoubtAiOutputSchema = z.object({
   isOffTopic: z.boolean(),

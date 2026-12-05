@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { SessionState } from '../shared/types';
+import type { SessionState } from '../shared/types.js';
 
 const sessionMap = new Map<string, SessionState>();
 const retiredSessions = new Set<string>();

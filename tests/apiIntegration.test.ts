@@ -56,6 +56,8 @@ describe('Express & Serverless HTTP API Integration', () => {
       .post('/api/tutor')
       .send({ message: 'I will check every item one by one.' });
     expect(t1.status).toBe(200);
+    expect(t1.body.success).toBe(true);
+    expect(t1.body.answer).toBeTruthy();
     expect(t1.body.turnCount).toBe(1);
     expect(t1.body.hintCount).toBe(1);
     expect(t1.body.type).toBe('hint');
@@ -104,7 +106,9 @@ describe('Express & Serverless HTTP API Integration', () => {
       .send({ message: 'a'.repeat(2500) });
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toContain('too long');
+    expect(res.body.success).toBe(false);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(res.body.error.message).toContain('too long');
   });
 
   it('sets defensive security headers and enforces HTTP methods', async () => {

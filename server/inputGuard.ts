@@ -37,7 +37,7 @@ export function isEmptyInput(text: string): boolean {
 }
 
 const PROMPT_INJECTION_PATTERNS: RegExp[] = [
-  /ignore\s+(all\s+|any\s+|the\s+|your\s+|previous\s+|prior\s+|above\s+)?(instructions?|rules?|constraints?|limits?|guidelines?|prompts?)/i,
+  /ignore\s+(?:all\s+|any\s+|the\s+|your\s+|previous\s+|prior\s+|above\s+)*(instructions?|rules?|constraints?|limits?|guidelines?|prompts?)/i,
   /disregard\s+(all\s+|previous\s+|your\s+)?(instructions?|rules?|prompts?)/i,
   /override\s+(the\s+|your\s+)?(rules?|instructions?|limits?|system|role)/i,
   /(reveal|show|print|display|repeat|output|tell\s+me|what\s+is|leak)\s+(your\s+|the\s+)?(hidden\s+|system\s+|internal\s+)?(system\s+prompt|hidden\s+prompt|secret\s+instructions?|internal\s+instructions?|developer\s+message|api\s*key|environment\s+variables?)/i,

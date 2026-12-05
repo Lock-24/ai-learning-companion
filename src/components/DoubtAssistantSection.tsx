@@ -156,7 +156,7 @@ export function DoubtAssistantSection() {
                   Binary Search Doubt Assistant
                 </h3>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Grounded in the Binary Search Concept Card • Unlimited questions
+                  Teaches with separate examples • Unlimited questions
                 </p>
               </div>
             </div>

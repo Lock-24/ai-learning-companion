@@ -35,19 +35,19 @@ export function Navbar({ darkMode, onToggleTheme, onStartLearning }: NavbarProps
           </div>
         </a>
 
-        <nav className="hidden items-center gap-7 md:flex" aria-label="Primary Navigation">
+        <nav className="hidden items-center gap-6 lg:flex" aria-label="Primary Navigation">
           {NAV_LINKS.map((link) => (
             <a
               key={link.href}
               href={link.href}
-              className="text-sm font-medium text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+              className="whitespace-nowrap text-sm font-medium text-slate-600 transition-colors hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
             >
               {link.label}
             </a>
           ))}
         </nav>
 
-        <div className="hidden items-center gap-3 md:flex">
+        <div className="hidden items-center gap-3 lg:flex">
           <button
             type="button"
             onClick={onToggleTheme}
@@ -60,14 +60,14 @@ export function Navbar({ darkMode, onToggleTheme, onStartLearning }: NavbarProps
           <button
             type="button"
             onClick={onStartLearning}
-            className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-sm transition-all hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:bg-blue-600 dark:hover:bg-blue-500"
+            className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-sm transition-all hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:bg-blue-600 dark:hover:bg-blue-500"
           >
             <Sparkles className="h-4 w-4" />
             Start Learning
           </button>
         </div>
 
-        <div className="flex items-center gap-2 md:hidden">
+        <div className="flex items-center gap-2 lg:hidden">
           <button
             type="button"
             onClick={onToggleTheme}
@@ -88,7 +88,7 @@ export function Navbar({ darkMode, onToggleTheme, onStartLearning }: NavbarProps
       </div>
 
       {mobileMenuOpen && (
-        <div className="border-t border-slate-200 bg-white px-4 py-4 dark:border-slate-800 dark:bg-slate-950 md:hidden">
+        <div className="border-t border-slate-200 bg-white px-4 py-4 dark:border-slate-800 dark:bg-slate-950 lg:hidden">
           <div className="flex flex-col gap-3">
             {NAV_LINKS.map((link) => (
               <a

@@ -114,9 +114,9 @@ export function VisualizeBinarySearchSection() {
   return (
     <section
       id="visualize-binary-search"
-      className="border-t border-slate-200/80 bg-white py-14 dark:border-slate-800/80 dark:bg-slate-900/40 sm:py-18"
+      className="border-t border-slate-200/80 bg-white py-16 dark:border-slate-800/80 dark:bg-slate-900/40 sm:py-20"
     >
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -147,7 +147,7 @@ export function VisualizeBinarySearchSection() {
         </div>
 
         {/* Main Visualization Card */}
-        <div className="rounded-2xl border border-slate-200/90 bg-slate-50/70 p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950/70 sm:p-7">
+        <div className="rounded-2xl border border-slate-200/90 bg-slate-50/70 p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950/70 sm:p-6">
           {/* Top Metrics & Legend */}
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
@@ -238,7 +238,7 @@ export function VisualizeBinarySearchSection() {
                     opacity: isEliminated ? 0.45 : 1,
                   }}
                   transition={{ duration: 0.25 }}
-                  className={`relative flex flex-col items-center justify-between rounded-xl border px-2 py-3 text-center shadow-2xs transition-colors ${boxStyle}`}
+                  className={`relative flex min-h-[96px] flex-col items-center justify-between rounded-xl border px-2 py-3 text-center shadow-2xs transition-colors ${boxStyle}`}
                 >
                   <span className="font-mono text-[11px] font-medium text-slate-400 dark:text-slate-500">
                     idx {idx}

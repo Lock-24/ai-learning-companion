@@ -368,7 +368,7 @@ export function LearningWorkspace({ inputRef }: LearningWorkspaceProps) {
   const statusMeta = STATUS_LABELS[learningStatus];
 
   return (
-    <section id="workspace" className="py-12 sm:py-16">
+    <section id="workspace" className="py-16 sm:py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>

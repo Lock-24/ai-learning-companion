@@ -37,7 +37,7 @@ export function App() {
         onStartLearning={handleStartLearning}
       />
       <main>
-        <HeroSection onStartLearning={handleStartLearning} />
+        <HeroSection darkMode={darkMode} onStartLearning={handleStartLearning} />
         <LearningWorkspace inputRef={inputRef} />
         <VisualizeBinarySearchSection />
         <DoubtAssistantSection />

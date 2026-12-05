@@ -43,14 +43,23 @@ function sanitizeNoPercentages(text: string): string {
 
 function buildFallbackNotice(err: unknown): string {
   if (err instanceof AiProviderError) {
-    if (err.code === 'MISSING_KEY') {
-      return 'Fallback mode active: GEMINI_API_KEY is not configured on the server. Using clearly labelled rule-based evaluation.';
-    }
-    if (err.code === 'TIMEOUT') {
-      return 'Fallback mode active: The AI provider timed out. Using clearly labelled rule-based evaluation for this turn.';
-    }
-    if (err.code === 'INVALID_RESPONSE') {
-      return 'Fallback mode active: The AI provider returned an invalid structured response. Using clearly labelled rule-based evaluation for this turn.';
+    switch (err.code) {
+      case 'MISSING_KEY':
+        return 'Fallback mode active: GEMINI_API_KEY is not configured on the server. Using clearly labelled rule-based evaluation.';
+      case 'INVALID_KEY':
+        return 'Fallback mode active: The configured Gemini API key was rejected or is unauthorized. Using clearly labelled rule-based evaluation.';
+      case 'QUOTA_EXCEEDED':
+        return 'Fallback mode active: Gemini API quota was exceeded. Using clearly labelled rule-based evaluation for this turn.';
+      case 'MODEL_UNAVAILABLE':
+        return 'Fallback mode active: The configured Gemini model is currently unavailable. Using clearly labelled rule-based evaluation for this turn.';
+      case 'NETWORK_ERROR':
+        return 'Fallback mode active: Network connection to the Gemini API failed. Using clearly labelled rule-based evaluation for this turn.';
+      case 'TIMEOUT':
+        return 'Fallback mode active: The AI provider timed out. Using clearly labelled rule-based evaluation for this turn.';
+      case 'INVALID_RESPONSE':
+        return 'Fallback mode active: The AI provider returned an invalid structured response. Using clearly labelled rule-based evaluation for this turn.';
+      default:
+        break;
     }
   }
   return 'Fallback mode active: The AI provider is temporarily unavailable. Using clearly labelled rule-based evaluation for this turn.';

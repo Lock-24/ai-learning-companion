@@ -34,13 +34,21 @@ export const AiTutorOutputSchema = z.object({
 
 export type AiTutorOutput = z.infer<typeof AiTutorOutputSchema>;
 
-export class AiProviderError extends Error {
-  public readonly code: 'MISSING_KEY' | 'TIMEOUT' | 'HTTP_ERROR' | 'INVALID_RESPONSE' | 'PROMPT_LEAK';
+export type AiProviderErrorCode =
+  | 'MISSING_KEY'
+  | 'INVALID_KEY'
+  | 'QUOTA_EXCEEDED'
+  | 'MODEL_UNAVAILABLE'
+  | 'NETWORK_ERROR'
+  | 'TIMEOUT'
+  | 'HTTP_ERROR'
+  | 'INVALID_RESPONSE'
+  | 'PROMPT_LEAK';
 
-  constructor(
-    message: string,
-    code: 'MISSING_KEY' | 'TIMEOUT' | 'HTTP_ERROR' | 'INVALID_RESPONSE' | 'PROMPT_LEAK'
-  ) {
+export class AiProviderError extends Error {
+  public readonly code: AiProviderErrorCode;
+
+  constructor(message: string, code: AiProviderErrorCode) {
     super(message);
     this.name = 'AiProviderError';
     this.code = code;
@@ -119,6 +127,56 @@ export interface GeminiStructuredRequest<T> {
   checkSafety?: (data: T) => boolean;
 }
 
+async function classifyHttpFailure(response: Response): Promise<AiProviderError> {
+  let apiStatus = '';
+  let apiMessage = '';
+
+  try {
+    const errBody = (await response.json()) as {
+      error?: { status?: string; message?: string };
+    };
+    apiStatus = errBody?.error?.status ?? '';
+    apiMessage = errBody?.error?.message ?? '';
+  } catch {
+    // Ignore unreadable error body
+  }
+
+  const lower = `${apiStatus} ${apiMessage}`.toLowerCase();
+
+  if (
+    response.status === 401 ||
+    response.status === 403 ||
+    lower.includes('api key not valid') ||
+    lower.includes('unauthenticated') ||
+    lower.includes('permission_denied')
+  ) {
+    return new AiProviderError('Gemini API key is invalid or unauthorized.', 'INVALID_KEY');
+  }
+
+  if (
+    response.status === 429 ||
+    lower.includes('resource_exhausted') ||
+    lower.includes('quota')
+  ) {
+    return new AiProviderError('Gemini API quota exceeded.', 'QUOTA_EXCEEDED');
+  }
+
+  if (
+    response.status === 404 ||
+    response.status === 503 ||
+    lower.includes('not_found') ||
+    lower.includes('no longer available') ||
+    lower.includes('model')
+  ) {
+    return new AiProviderError(
+      `Gemini model unavailable (HTTP ${response.status}).`,
+      'MODEL_UNAVAILABLE'
+    );
+  }
+
+  return new AiProviderError(`Gemini API returned HTTP ${response.status}.`, 'HTTP_ERROR');
+}
+
 export async function callGeminiStructured<T>(
   opts: GeminiStructuredRequest<T>
 ): Promise<T> {
@@ -130,7 +188,7 @@ export async function callGeminiStructured<T>(
     );
   }
 
-  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
+  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
   const timeoutMs = Number(process.env.AI_TIMEOUT_MS) || 15000;
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model
@@ -167,10 +225,7 @@ export async function callGeminiStructured<T>(
     });
 
     if (!response.ok) {
-      throw new AiProviderError(
-        `Gemini API returned HTTP ${response.status}.`,
-        'HTTP_ERROR'
-      );
+      throw await classifyHttpFailure(response);
     }
 
     const payload = (await response.json()) as {
@@ -213,6 +268,9 @@ export async function callGeminiStructured<T>(
     }
     if (err instanceof Error && err.name === 'AbortError') {
       throw new AiProviderError('AI provider request timed out.', 'TIMEOUT');
+    }
+    if (err instanceof TypeError) {
+      throw new AiProviderError('Network connection to Gemini API failed.', 'NETWORK_ERROR');
     }
     throw new AiProviderError(
       err instanceof Error ? err.message : 'Unexpected AI provider error.',

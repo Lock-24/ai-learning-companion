@@ -199,7 +199,7 @@ export function handleHealthHttp(req: ApiRequestLike, res: ApiResponseLike): voi
   res.status(200).json({
     status: 'ok',
     aiConfigured: Boolean(key && key !== 'your_gemini_api_key_here'),
-    model: process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash',
+    model: process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite',
   });
 }
 

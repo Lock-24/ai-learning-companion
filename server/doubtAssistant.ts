@@ -249,6 +249,30 @@ export function runDoubtFallback(question: string): DoubtAiOutput {
   };
 }
 
+function buildDoubtFallbackNotice(err: unknown): string {
+  if (err instanceof AiProviderError) {
+    switch (err.code) {
+      case 'MISSING_KEY':
+        return 'Gemini API key is not configured. Using Concept Card fallback response.';
+      case 'INVALID_KEY':
+        return 'The configured Gemini API key was rejected or is unauthorized. Using Concept Card fallback response.';
+      case 'QUOTA_EXCEEDED':
+        return 'Gemini API quota was exceeded. Using Concept Card fallback response.';
+      case 'MODEL_UNAVAILABLE':
+        return 'The configured Gemini model is unavailable. Using Concept Card fallback response.';
+      case 'NETWORK_ERROR':
+        return 'Network connection to Gemini API failed. Using Concept Card fallback response.';
+      case 'TIMEOUT':
+        return 'Gemini API request timed out. Using Concept Card fallback response.';
+      case 'INVALID_RESPONSE':
+        return 'Gemini API returned an invalid response. Using Concept Card fallback response.';
+      default:
+        break;
+    }
+  }
+  return 'AI provider was temporarily unavailable. Using Concept Card fallback response.';
+}
+
 export class DoubtValidationError extends Error {
   public readonly statusCode: number;
 
@@ -364,10 +388,7 @@ export async function handleDoubtQuestion(
     }
 
     const fallback = runDoubtFallback(question);
-    const reason =
-      err instanceof AiProviderError && err.code === 'MISSING_KEY'
-        ? 'Gemini API key is not configured. Using Concept Card fallback response.'
-        : 'AI provider was temporarily unavailable. Using Concept Card fallback response.';
+    const reason = buildDoubtFallbackNotice(err);
 
     return {
       answer: fallback.answer,

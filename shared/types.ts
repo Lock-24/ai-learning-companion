@@ -116,3 +116,16 @@ export interface ResetApiResponse {
   summary: null;
   message: string;
 }
+
+export interface DoubtHistoryItem {
+  role: 'student' | 'assistant';
+  content: string;
+}
+
+export interface DoubtApiResponse {
+  answer: string;
+  followUpQuestion: string | null;
+  isOffTopic: boolean;
+  providerMode: ProviderMode;
+  fallbackNotice: string | null;
+}

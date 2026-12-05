@@ -3,14 +3,19 @@ import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { AiEvaluator } from './geminiClient';
+import type { DoubtEvaluator } from './doubtAssistant';
 import {
+  handleDoubtHttp,
   handleHealthHttp,
   handleResetHttp,
   handleSolutionHttp,
   handleTutorHttp,
 } from './httpHandlers';
 
-export function createApp(customEvaluator?: AiEvaluator) {
+export function createApp(
+  customEvaluator?: AiEvaluator,
+  customDoubtEvaluator?: DoubtEvaluator
+) {
   const app = express();
   app.use(express.json({ limit: '32kb' }));
 
@@ -18,6 +23,7 @@ export function createApp(customEvaluator?: AiEvaluator) {
   app.post('/api/tutor', (req, res) => void handleTutorHttp(req, res, customEvaluator));
   app.post('/api/solution', (req, res) => void handleSolutionHttp(req, res));
   app.post('/api/reset', (req, res) => void handleResetHttp(req, res));
+  app.post('/api/doubt', (req, res) => void handleDoubtHttp(req, res, customDoubtEvaluator));
 
   return app;
 }

@@ -1,4 +1,9 @@
-import type { ResetApiResponse, TutorApiResponse } from '../../shared/types';
+import type {
+  DoubtApiResponse,
+  DoubtHistoryItem,
+  ResetApiResponse,
+  TutorApiResponse,
+} from '../../shared/types';
 
 export class ApiClientError extends Error {
   public readonly statusCode: number;
@@ -58,6 +63,13 @@ export function resetTutorRun(params: {
   sessionToken?: string;
 }): Promise<ResetApiResponse> {
   return postJson<ResetApiResponse>('/api/reset', params);
+}
+
+export function askDoubtAssistant(params: {
+  question: string;
+  history: DoubtHistoryItem[];
+}): Promise<DoubtApiResponse> {
+  return postJson<DoubtApiResponse>('/api/doubt', params);
 }
 
 export async function fetchHealthStatus(): Promise<{

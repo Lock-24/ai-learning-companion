@@ -1,4 +1,9 @@
 import type { AiEvaluator } from './geminiClient';
+import {
+  DoubtValidationError,
+  handleDoubtQuestion,
+  type DoubtEvaluator,
+} from './doubtAssistant';
 import { checkRateLimit } from './rateLimit';
 import { parseCookieToken, resolveSession, verifySessionToken } from './sessionStore';
 import {
@@ -187,4 +192,26 @@ export function handleHealthHttp(req: ApiRequestLike, res: ApiResponseLike): voi
     aiConfigured: Boolean(key && key !== 'your_gemini_api_key_here'),
     model: process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash',
   });
+}
+
+export async function handleDoubtHttp(
+  req: ApiRequestLike,
+  res: ApiResponseLike,
+  evaluator?: DoubtEvaluator
+): Promise<void> {
+  if (!enforcePostAndRateLimit(req, res)) return;
+
+  try {
+    const body = parseBody(req);
+    const result = await handleDoubtQuestion(body.question, body.history, evaluator);
+    res.status(200).json(result);
+  } catch (err) {
+    if (err instanceof DoubtValidationError) {
+      res.status(err.statusCode).json({ error: err.message });
+      return;
+    }
+    res.status(500).json({
+      error: 'An unexpected server error occurred while answering your question.',
+    });
+  }
 }

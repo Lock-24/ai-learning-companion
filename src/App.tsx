@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { LearningWorkspace } from './components/LearningWorkspace';
+import { VisualizeBinarySearchSection } from './components/VisualizeBinarySearchSection';
+import { DoubtAssistantSection } from './components/DoubtAssistantSection';
 import { InfoSections } from './components/InfoSections';
 
 export function App() {
@@ -37,6 +39,8 @@ export function App() {
       <main>
         <HeroSection onStartLearning={handleStartLearning} />
         <LearningWorkspace inputRef={inputRef} />
+        <VisualizeBinarySearchSection />
+        <DoubtAssistantSection />
         <InfoSections />
       </main>
     </div>

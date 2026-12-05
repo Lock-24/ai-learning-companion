@@ -9,9 +9,10 @@ interface NavbarProps {
 
 const NAV_LINKS = [
   { label: 'Home', href: '#home' },
-  { label: 'Learning Companion', href: '#workspace' },
+  { label: 'Learn with AI', href: '#workspace' },
+  { label: 'Visualize Binary Search', href: '#visualize-binary-search' },
+  { label: 'Ask AI Tutor', href: '#ask-ai-tutor' },
   { label: 'How It Works', href: '#how-it-works' },
-  { label: 'About', href: '#about' },
 ];
 
 export function Navbar({ darkMode, onToggleTheme, onStartLearning }: NavbarProps) {

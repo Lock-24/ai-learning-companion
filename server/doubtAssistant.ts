@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { BINARY_SEARCH_CARD } from '../shared/conceptCard';
 import type { DoubtApiResponse, DoubtHistoryItem } from '../shared/types';
-import { AiProviderError } from './geminiClient';
+import { AiProviderError, callGeminiStructured } from './geminiClient';
 import {
   containsPromptLeak,
   detectObviousOffTopic,
@@ -104,12 +104,6 @@ ${question}
 Respond with valid JSON matching the schema.`;
 }
 
-function stripCodeFences(text: string): string {
-  const trimmed = text.trim();
-  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
-  return fenced ? fenced[1].trim() : trimmed;
-}
-
 const PRACTICE_REQUEST_PATTERNS: RegExp[] = [
   /\b(main|practice|challenge|assessment|official|original|active|given)\s+(question|problem|exercise|challenge|array|task|trace)\b/i,
   /\b(answer|solution|index|mid\s*values?|steps?|iterations?)\s+(to|for|of|in)\s+(the\s+)?(main|practice|challenge|assessment|official|original|given)\b/i,
@@ -159,99 +153,19 @@ export async function callGeminiDoubtAssistant(
   question: string,
   history: DoubtHistoryItem[]
 ): Promise<DoubtAiOutput> {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey || apiKey === 'your_gemini_api_key_here') {
-    throw new AiProviderError('GEMINI_API_KEY is not configured on the server.', 'MISSING_KEY');
-  }
-
-  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
-  const timeoutMs = Number(process.env.AI_TIMEOUT_MS) || 15000;
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    model
-  )}:generateContent`;
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-
-  try {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
-      signal: controller.signal,
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: DOUBT_SYSTEM_PROMPT }],
-        },
-        contents: [
-          {
-            role: 'user',
-            parts: [{ text: buildDoubtUserPrompt(question, history) }],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.3,
-          maxOutputTokens: 768,
-          responseMimeType: 'application/json',
-          responseSchema: DOUBT_RESPONSE_SCHEMA,
-        },
-      }),
-    });
-
-    if (!response.ok) {
-      throw new AiProviderError(`Gemini API returned HTTP ${response.status}.`, 'HTTP_ERROR');
-    }
-
-    const payload = (await response.json()) as {
-      candidates?: Array<{
-        content?: {
-          parts?: Array<{ text?: string }>;
-        };
-      }>;
-    };
-
-    const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawText) {
-      throw new AiProviderError('Gemini API returned an empty response.', 'INVALID_RESPONSE');
-    }
-
-    let parsedJson: unknown;
-    try {
-      parsedJson = JSON.parse(stripCodeFences(rawText));
-    } catch {
-      throw new AiProviderError('AI provider returned malformed JSON.', 'INVALID_RESPONSE');
-    }
-
-    const validated = DoubtAiOutputSchema.safeParse(parsedJson);
-    if (!validated.success) {
-      throw new AiProviderError('AI response failed schema validation.', 'INVALID_RESPONSE');
-    }
-
-    const data = validated.data;
-    if (
+  return callGeminiStructured({
+    systemPrompt: DOUBT_SYSTEM_PROMPT,
+    userPrompt: buildDoubtUserPrompt(question, history),
+    responseSchema: DOUBT_RESPONSE_SCHEMA,
+    schema: DoubtAiOutputSchema,
+    temperature: 0.3,
+    maxOutputTokens: 768,
+    checkSafety: (data) =>
       containsPromptLeak(data.answer) ||
-      (data.followUpQuestion && containsPromptLeak(data.followUpQuestion)) ||
+      Boolean(data.followUpQuestion && containsPromptLeak(data.followUpQuestion)) ||
       containsPracticeSolutionLeak(data.answer) ||
-      (data.followUpQuestion && containsPracticeSolutionLeak(data.followUpQuestion))
-    ) {
-      throw new AiProviderError('AI output failed safety verification.', 'PROMPT_LEAK');
-    }
-
-    return data;
-  } catch (err) {
-    if (err instanceof AiProviderError) throw err;
-    if (err instanceof Error && err.name === 'AbortError') {
-      throw new AiProviderError('AI provider request timed out.', 'TIMEOUT');
-    }
-    throw new AiProviderError(
-      err instanceof Error ? err.message : 'Unexpected AI provider error.',
-      'HTTP_ERROR'
-    );
-  } finally {
-    clearTimeout(timer);
-  }
+      Boolean(data.followUpQuestion && containsPracticeSolutionLeak(data.followUpQuestion)),
+  });
 }
 
 export function runDoubtFallback(question: string): DoubtAiOutput {
@@ -400,9 +314,14 @@ export async function handleDoubtQuestion(
             Boolean(item) &&
             typeof item === 'object' &&
             (item.role === 'student' || item.role === 'assistant') &&
-            typeof item.content === 'string'
+            typeof item.content === 'string' &&
+            item.content.trim().length > 0
         )
         .slice(-8)
+        .map((item) => ({
+          role: item.role,
+          content: item.content.slice(0, 2000),
+        }))
     : [];
 
   const evaluator = customEvaluator ?? callGeminiDoubtAssistant;

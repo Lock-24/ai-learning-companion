@@ -240,7 +240,7 @@ export function VisualizeBinarySearchSection() {
                   transition={{ duration: 0.25 }}
                   className={`relative flex min-h-[96px] flex-col items-center justify-between rounded-xl border px-2 py-3 text-center shadow-2xs transition-colors ${boxStyle}`}
                 >
-                  <span className="font-mono text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                  <span className="font-mono text-[11px] font-medium text-slate-500 dark:text-slate-400">
                     idx {idx}
                   </span>
 
@@ -278,7 +278,10 @@ export function VisualizeBinarySearchSection() {
           </div>
 
           {/* Search Range & Dynamic Explanation */}
-          <div className="mt-6 rounded-xl border border-slate-200/90 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+          <div
+            aria-live="polite"
+            className="mt-6 rounded-xl border border-slate-200/90 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-semibold text-slate-800 dark:text-slate-100">
                 Current Search Range: indices [{activeStep.low} .. {activeStep.high}]
@@ -394,6 +397,7 @@ export function VisualizeBinarySearchSection() {
                     setIsPlaying(false);
                     setStepIndex(idx);
                   }}
+                  aria-current={idx === stepIndex ? 'step' : undefined}
                   aria-label={`Jump to ${s.label}`}
                   className={`h-2.5 rounded-full transition-all ${
                     idx === stepIndex

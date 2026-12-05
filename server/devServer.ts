@@ -19,11 +19,11 @@ export function createApp(
   const app = express();
   app.use(express.json({ limit: '32kb' }));
 
-  app.get('/api/health', (req, res) => handleHealthHttp(req, res));
-  app.post('/api/tutor', (req, res) => void handleTutorHttp(req, res, customEvaluator));
-  app.post('/api/solution', (req, res) => void handleSolutionHttp(req, res));
-  app.post('/api/reset', (req, res) => void handleResetHttp(req, res));
-  app.post('/api/doubt', (req, res) => void handleDoubtHttp(req, res, customDoubtEvaluator));
+  app.all('/api/health', (req, res) => handleHealthHttp(req, res));
+  app.all('/api/tutor', (req, res) => void handleTutorHttp(req, res, customEvaluator));
+  app.all('/api/solution', (req, res) => void handleSolutionHttp(req, res));
+  app.all('/api/reset', (req, res) => void handleResetHttp(req, res));
+  app.all('/api/doubt', (req, res) => void handleDoubtHttp(req, res, customDoubtEvaluator));
 
   return app;
 }

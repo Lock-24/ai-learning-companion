@@ -72,12 +72,12 @@ export function askDoubtAssistant(params: {
   return postJson<DoubtApiResponse>('/api/doubt', params);
 }
 
-export async function fetchHealthStatus(): Promise<{
+export async function fetchHealthStatus(signal?: AbortSignal): Promise<{
   status: string;
   aiConfigured: boolean;
   model: string;
 }> {
-  const response = await fetch('/api/health');
+  const response = await fetch('/api/health', { signal });
   if (!response.ok) {
     return { status: 'error', aiConfigured: false, model: 'unknown' };
   }

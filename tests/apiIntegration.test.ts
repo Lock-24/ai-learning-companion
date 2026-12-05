@@ -106,4 +106,34 @@ describe('Express & Serverless HTTP API Integration', () => {
     expect(res.status).toBe(400);
     expect(res.body.error).toContain('too long');
   });
+
+  it('sets defensive security headers and enforces HTTP methods', async () => {
+    const app = createApp(mockEvaluator);
+
+    const healthRes = await request(app).get('/api/health');
+    expect(healthRes.headers['x-content-type-options']).toBe('nosniff');
+    expect(healthRes.headers['x-frame-options']).toBe('DENY');
+    expect(healthRes.headers['cache-control']).toBe('no-store');
+
+    const badHealth = await request(app).post('/api/health');
+    expect(badHealth.status).toBe(405);
+
+    const badTutor = await request(app).get('/api/tutor');
+    expect(badTutor.status).toBe(405);
+
+    const badDoubt = await request(app).get('/api/doubt');
+    expect(badDoubt.status).toBe(405);
+  });
+
+  it('enforces per-IP rate limiting with 429 and Retry-After', async () => {
+    const app = createApp(mockEvaluator);
+    for (let i = 0; i < 45; i += 1) {
+      const ok = await request(app).post('/api/reset').send({});
+      expect(ok.status).toBe(200);
+    }
+
+    const blocked = await request(app).post('/api/reset').send({});
+    expect(blocked.status).toBe(429);
+    expect(blocked.headers['retry-after']).toBeDefined();
+  });
 });

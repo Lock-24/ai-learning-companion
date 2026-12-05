@@ -71,7 +71,15 @@ function setSessionCookie(res: ApiResponseLike, token: string): void {
   res.setHeader('Set-Cookie', parts.join('; '));
 }
 
+function applySecurityHeaders(res: ApiResponseLike): void {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Cache-Control', 'no-store');
+}
+
 function enforcePostAndRateLimit(req: ApiRequestLike, res: ApiResponseLike): boolean {
+  applySecurityHeaders(res);
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'Method not allowed. Use POST.' });
     return false;
@@ -182,6 +190,7 @@ export async function handleResetHttp(
 }
 
 export function handleHealthHttp(req: ApiRequestLike, res: ApiResponseLike): void {
+  applySecurityHeaders(res);
   if (req.method !== 'GET') {
     res.status(405).json({ error: 'Method not allowed. Use GET.' });
     return;

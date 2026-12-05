@@ -171,13 +171,19 @@ export function HeroSection({ darkMode, onStartLearning }: HeroSectionProps) {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
+              <div
+                role="tablist"
+                aria-label="Interactive method preview steps"
+                className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80"
+              >
                 {DEMO_STEPS.map((step, idx) => {
                   const active = idx === activeStepIndex;
                   return (
                     <button
                       key={step.id}
                       type="button"
+                      role="tab"
+                      aria-selected={active}
                       onClick={() => setActiveStepIndex(idx)}
                       className={`rounded-lg px-2.5 py-1.5 text-xs font-medium transition-all ${
                         active
@@ -197,7 +203,7 @@ export function HeroSection({ darkMode, onStartLearning }: HeroSectionProps) {
             </div>
           </div>
 
-          <div className="mt-5 grid items-stretch gap-5 lg:grid-cols-12">
+          <div role="tabpanel" className="mt-5 grid items-stretch gap-5 lg:grid-cols-12">
             {/* Sample Array Visual */}
             <div className="flex flex-col justify-center rounded-xl border border-slate-100 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-950/60 lg:col-span-6">
               <div className="mb-3 flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -224,7 +230,7 @@ export function HeroSection({ darkMode, onStartLearning }: HeroSectionProps) {
                           : 'border-slate-200/60 bg-slate-100/70 text-slate-400 opacity-50 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-600'
                       }`}
                     >
-                      <span className="text-[10px] text-slate-400">idx {idx}</span>
+                      <span className="text-[10px] text-slate-500 dark:text-slate-400">idx {idx}</span>
                       <span className="mt-0.5 text-sm font-semibold">{val}</span>
                     </motion.div>
                   );

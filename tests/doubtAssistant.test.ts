@@ -199,4 +199,54 @@ describe('AI Doubt Assistant Isolation & Guardrails (/api/doubt)', () => {
     expect(fallbackRes.body.fallbackNotice).toBeTruthy();
     assertNoPracticeLeak(fallbackRes.body.answer);
   });
+
+  it('rejects oversized questions (> 2000 chars) and non-string payloads with HTTP 400', async () => {
+    const app = createApp(mockTutorEvaluator, mockDoubtEvaluator);
+
+    const tooLong = await request(app).post('/api/doubt').send({
+      question: 'q'.repeat(2100),
+      history: [],
+    });
+    expect(tooLong.status).toBe(400);
+
+    const nonString = await request(app).post('/api/doubt').send({
+      question: 12345,
+      history: 'invalid',
+    });
+    expect(nonString.status).toBe(400);
+  });
+
+  it('caps and sanitizes oversized history entries safely', async () => {
+    let capturedHistoryCount = 0;
+    let capturedMaxLen = 0;
+    const spyEvaluator: DoubtEvaluator = async (q, history) => {
+      capturedHistoryCount = history.length;
+      capturedMaxLen = Math.max(0, ...history.map((h) => h.content.length));
+      return mockDoubtEvaluator(q, history);
+    };
+
+    const app = createApp(mockTutorEvaluator, spyEvaluator);
+    const boundedHistory = Array.from({ length: 10 }, (_, i) => ({
+      role: i % 2 === 0 ? 'student' : 'assistant',
+      content: 'x'.repeat(2500),
+    }));
+
+    const res = await request(app).post('/api/doubt').send({
+      question: 'How do we calculate mid?',
+      history: boundedHistory,
+    });
+
+    expect(res.status).toBe(200);
+    expect(capturedHistoryCount).toBe(8);
+    expect(capturedMaxLen).toBe(2000);
+
+    const payloadTooLarge = await request(app).post('/api/doubt').send({
+      question: 'How do we calculate mid?',
+      history: Array.from({ length: 15 }, () => ({
+        role: 'student',
+        content: 'x'.repeat(3000),
+      })),
+    });
+    expect(payloadTooLarge.status).toBe(413);
+  });
 });

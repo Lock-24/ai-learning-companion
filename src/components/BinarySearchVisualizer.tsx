@@ -170,7 +170,7 @@ export function BinarySearchVisualizer({ unlocked }: BinarySearchVisualizerProps
               transition={{ type: 'spring', stiffness: 320, damping: 26 }}
               className={`relative flex flex-col items-center rounded-lg border px-1.5 py-2.5 text-center transition-colors ${cardStyles}`}
             >
-              <span className="font-mono text-[10px] font-medium text-slate-400 dark:text-slate-500">
+              <span className="font-mono text-[10px] font-medium text-slate-500 dark:text-slate-400">
                 [{idx}]
               </span>
               <span className="mt-0.5 font-mono text-sm font-bold">{value}</span>
@@ -292,7 +292,10 @@ export function BinarySearchVisualizer({ unlocked }: BinarySearchVisualizerProps
             </div>
           </div>
 
-          <p className="font-mono text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+          <p
+            aria-live="polite"
+            className="font-mono text-xs leading-relaxed text-slate-700 dark:text-slate-300"
+          >
             {activeStep.caption}
           </p>
         </div>

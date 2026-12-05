@@ -46,6 +46,7 @@ export function DoubtAssistantSection() {
 
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const inFlightRef = useRef(false);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -53,8 +54,9 @@ export function DoubtAssistantSection() {
 
   async function submitQuestion(rawQuestion: string) {
     const trimmed = rawQuestion.trim();
-    if (!trimmed || loading) return;
+    if (!trimmed || inFlightRef.current || loading) return;
 
+    inFlightRef.current = true;
     setErrorBanner(null);
     const studentMsg: DoubtChatItem = {
       id: `doubt-student-${Date.now()}`,
@@ -93,6 +95,7 @@ export function DoubtAssistantSection() {
           : 'Unable to reach the AI Doubt Assistant right now. Please try again.';
       setErrorBanner(msg);
     } finally {
+      inFlightRef.current = false;
       setLoading(false);
     }
   }
@@ -189,7 +192,11 @@ export function DoubtAssistantSection() {
           </div>
 
           {/* Messages Area */}
-          <div className="max-h-[420px] min-h-[260px] space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+          <div
+            aria-live="polite"
+            aria-label="Ask AI Tutor conversation"
+            className="max-h-[420px] min-h-[260px] space-y-4 overflow-y-auto px-5 py-5 sm:px-6"
+          >
             {messages.map((item) => {
               const isStudent = item.role === 'student';
               return (
@@ -245,12 +252,12 @@ export function DoubtAssistantSection() {
             })}
 
             {loading && (
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3" role="status">
                 <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white">
-                  <Bot className="h-3.5 w-3.5" />
+                  <Bot className="h-3.5 w-3.5" aria-hidden="true" />
                 </div>
                 <div className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-medium text-slate-600 dark:border-slate-800 dark:bg-slate-950/70 dark:text-slate-300">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" aria-hidden="true" />
                   Thinking through your Binary Search question…
                 </div>
               </div>
@@ -261,8 +268,11 @@ export function DoubtAssistantSection() {
 
           {/* Error Banner */}
           {errorBanner && (
-            <div className="mx-5 mb-3 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-200 sm:mx-6">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
+            <div
+              role="alert"
+              className="mx-5 mb-3 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-200 sm:mx-6"
+            >
+              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>{errorBanner}</span>
             </div>
           )}

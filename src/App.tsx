@@ -1,10 +1,40 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { MotionConfig } from 'framer-motion';
 import { Navbar } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
 import { LearningWorkspace } from './components/LearningWorkspace';
-import { VisualizeBinarySearchSection } from './components/VisualizeBinarySearchSection';
-import { DoubtAssistantSection } from './components/DoubtAssistantSection';
-import { InfoSections } from './components/InfoSections';
+
+const VisualizeBinarySearchSection = lazy(() =>
+  import('./components/VisualizeBinarySearchSection').then((m) => ({
+    default: m.VisualizeBinarySearchSection,
+  }))
+);
+
+const DoubtAssistantSection = lazy(() =>
+  import('./components/DoubtAssistantSection').then((m) => ({
+    default: m.DoubtAssistantSection,
+  }))
+);
+
+const InfoSections = lazy(() =>
+  import('./components/InfoSections').then((m) => ({
+    default: m.InfoSections,
+  }))
+);
+
+function SectionPlaceholder({ id, label }: { id: string; label: string }) {
+  return (
+    <section
+      id={id}
+      aria-label={label}
+      className="border-t border-slate-200/80 py-16 dark:border-slate-800/80 sm:py-20"
+    >
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="h-48 animate-pulse rounded-2xl border border-slate-200/80 bg-white/70 dark:border-slate-800 dark:bg-slate-900/60" />
+      </div>
+    </section>
+  );
+}
 
 export function App() {
   const [darkMode, setDarkMode] = useState(false);
@@ -30,20 +60,48 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
-      <Navbar
-        darkMode={darkMode}
-        onToggleTheme={() => setDarkMode((prev) => !prev)}
-        onStartLearning={handleStartLearning}
-      />
-      <main>
-        <HeroSection darkMode={darkMode} onStartLearning={handleStartLearning} />
-        <LearningWorkspace inputRef={inputRef} />
-        <VisualizeBinarySearchSection />
-        <DoubtAssistantSection />
-        <InfoSections />
-      </main>
-    </div>
+    <MotionConfig reducedMotion="user">
+      <div className="min-h-screen bg-slate-50 text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100">
+        <a
+          href="#workspace"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-slate-900 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:shadow-lg dark:focus:bg-blue-600"
+        >
+          Skip to learning workspace
+        </a>
+
+        <Navbar
+          darkMode={darkMode}
+          onToggleTheme={() => setDarkMode((prev) => !prev)}
+          onStartLearning={handleStartLearning}
+        />
+
+        <main>
+          <HeroSection darkMode={darkMode} onStartLearning={handleStartLearning} />
+          <LearningWorkspace inputRef={inputRef} />
+
+          <Suspense
+            fallback={
+              <SectionPlaceholder
+                id="visualize-binary-search"
+                label="Loading Binary Search Visualization"
+              />
+            }
+          >
+            <VisualizeBinarySearchSection />
+          </Suspense>
+
+          <Suspense
+            fallback={<SectionPlaceholder id="ask-ai-tutor" label="Loading Ask AI Tutor" />}
+          >
+            <DoubtAssistantSection />
+          </Suspense>
+
+          <Suspense fallback={<SectionPlaceholder id="how-it-works" label="Loading Platform Info" />}>
+            <InfoSections />
+          </Suspense>
+        </main>
+      </div>
+    </MotionConfig>
   );
 }
 

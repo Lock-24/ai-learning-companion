@@ -1,0 +1,220 @@
+import { z } from 'zod';
+import { TUTOR_SYSTEM_PROMPT, buildTutorUserPrompt, type TurnContextForPrompt } from './prompt';
+import { containsPromptLeak } from './inputGuard';
+
+export const AiTutorOutputSchema = z.object({
+  classification: z.enum(['answer', 'off_topic', 'prompt_injection']),
+  isCorrect: z.boolean(),
+  isPartial: z.boolean(),
+  recommendedAction: z.enum([
+    'summary',
+    'hint',
+    'clarification',
+    'reveal_solution',
+    'redirect',
+  ]),
+  misconception: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((val) => {
+      if (!val) return null;
+      const trimmed = val.trim();
+      if (!trimmed || trimmed.toLowerCase() === 'none' || trimmed.toLowerCase() === 'null') {
+        return null;
+      }
+      return trimmed;
+    }),
+  message: z.string().trim().min(1),
+  understood: z.array(z.string().trim()).default([]),
+  toImprove: z.array(z.string().trim()).default([]),
+  assessmentExplanation: z.string().trim().min(1),
+  nextStepRecommendation: z.string().trim().min(1),
+});
+
+export type AiTutorOutput = z.infer<typeof AiTutorOutputSchema>;
+
+export class AiProviderError extends Error {
+  public readonly code: 'MISSING_KEY' | 'TIMEOUT' | 'HTTP_ERROR' | 'INVALID_RESPONSE' | 'PROMPT_LEAK';
+
+  constructor(
+    message: string,
+    code: 'MISSING_KEY' | 'TIMEOUT' | 'HTTP_ERROR' | 'INVALID_RESPONSE' | 'PROMPT_LEAK'
+  ) {
+    super(message);
+    this.name = 'AiProviderError';
+    this.code = code;
+  }
+}
+
+export type AiEvaluator = (ctx: TurnContextForPrompt) => Promise<AiTutorOutput>;
+
+const GEMINI_RESPONSE_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    classification: {
+      type: 'STRING',
+      enum: ['answer', 'off_topic', 'prompt_injection'],
+    },
+    isCorrect: { type: 'BOOLEAN' },
+    isPartial: { type: 'BOOLEAN' },
+    recommendedAction: {
+      type: 'STRING',
+      enum: ['summary', 'hint', 'clarification', 'reveal_solution', 'redirect'],
+    },
+    misconception: {
+      type: 'STRING',
+      description: 'Specific misconception or missing reasoning identified, or empty string if none.',
+    },
+    message: {
+      type: 'STRING',
+      description: 'Concise, encouraging Socratic response, hint, clarification, redirect, or summary message.',
+    },
+    understood: {
+      type: 'ARRAY',
+      items: { type: 'STRING' },
+      description: 'Specific Binary Search concepts the learner demonstrated understanding of.',
+    },
+    toImprove: {
+      type: 'ARRAY',
+      items: { type: 'STRING' },
+      description: 'Specific Binary Search checkpoints or reasoning steps still missing or incorrect.',
+    },
+    assessmentExplanation: {
+      type: 'STRING',
+      description: 'Brief 1-2 sentence evidence-based explanation of learner performance (never include percentages).',
+    },
+    nextStepRecommendation: {
+      type: 'STRING',
+      description: 'One meaningful next step tailored to the learner gap, or an extension when no gap exists.',
+    },
+  },
+  required: [
+    'classification',
+    'isCorrect',
+    'isPartial',
+    'recommendedAction',
+    'misconception',
+    'message',
+    'understood',
+    'toImprove',
+    'assessmentExplanation',
+    'nextStepRecommendation',
+  ],
+};
+
+function stripCodeFences(text: string): string {
+  const trimmed = text.trim();
+  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return fenced ? fenced[1].trim() : trimmed;
+}
+
+export function parseAndValidateAiJson(rawText: string): AiTutorOutput {
+  let parsedJson: unknown;
+  try {
+    parsedJson = JSON.parse(stripCodeFences(rawText));
+  } catch {
+    throw new AiProviderError('AI provider returned malformed JSON.', 'INVALID_RESPONSE');
+  }
+
+  const validated = AiTutorOutputSchema.safeParse(parsedJson);
+  if (!validated.success) {
+    throw new AiProviderError(
+      `AI response failed schema validation: ${validated.error.issues[0]?.message ?? 'unknown error'}`,
+      'INVALID_RESPONSE'
+    );
+  }
+
+  const data = validated.data;
+  if (
+    containsPromptLeak(data.message) ||
+    containsPromptLeak(data.assessmentExplanation) ||
+    containsPromptLeak(data.nextStepRecommendation)
+  ) {
+    throw new AiProviderError('AI output failed safety verification.', 'PROMPT_LEAK');
+  }
+
+  return data;
+}
+
+export async function callGeminiEvaluator(ctx: TurnContextForPrompt): Promise<AiTutorOutput> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey || apiKey === 'your_gemini_api_key_here') {
+    throw new AiProviderError(
+      'GEMINI_API_KEY is not configured on the server.',
+      'MISSING_KEY'
+    );
+  }
+
+  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
+  const timeoutMs = Number(process.env.AI_TIMEOUT_MS) || 15000;
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    model
+  )}:generateContent`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      signal: controller.signal,
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [{ text: TUTOR_SYSTEM_PROMPT }],
+        },
+        contents: [
+          {
+            role: 'user',
+            parts: [{ text: buildTutorUserPrompt(ctx) }],
+          },
+        ],
+        generationConfig: {
+          temperature: 0.25,
+          maxOutputTokens: 1024,
+          responseMimeType: 'application/json',
+          responseSchema: GEMINI_RESPONSE_SCHEMA,
+        },
+      }),
+    });
+
+    if (!response.ok) {
+      throw new AiProviderError(
+        `Gemini API returned HTTP ${response.status}.`,
+        'HTTP_ERROR'
+      );
+    }
+
+    const payload = (await response.json()) as {
+      candidates?: Array<{
+        content?: {
+          parts?: Array<{ text?: string }>;
+        };
+      }>;
+    };
+
+    const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawText) {
+      throw new AiProviderError('Gemini API returned an empty response.', 'INVALID_RESPONSE');
+    }
+
+    return parseAndValidateAiJson(rawText);
+  } catch (err) {
+    if (err instanceof AiProviderError) {
+      throw err;
+    }
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new AiProviderError('AI provider request timed out.', 'TIMEOUT');
+    }
+    throw new AiProviderError(
+      err instanceof Error ? err.message : 'Unexpected AI provider error.',
+      'HTTP_ERROR'
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}

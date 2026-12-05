@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import type { DoubtHistoryItem, ProviderMode } from '../../shared/types';
 import { ApiClientError, askDoubtAssistant } from '../api/tutorClient';
+import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
+import { VoiceMicButton, VoiceStatusBanner } from './VoiceMicControls';
 
 interface DoubtChatItem {
   id: string;
@@ -47,6 +49,33 @@ export function DoubtAssistantSection() {
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const inFlightRef = useRef(false);
+  const voiceBaseDraftRef = useRef('');
+
+  const {
+    isSupported: speechSupported,
+    voiceState,
+    voiceError,
+    isListening,
+    stopListening,
+    toggleListening,
+    resetVoiceState,
+  } = useSpeechRecognition({
+    onTranscriptChange: (transcript) => {
+      const combined = [voiceBaseDraftRef.current, transcript]
+        .filter(Boolean)
+        .join(' ')
+        .slice(0, 2000);
+      setDraft(combined);
+    },
+  });
+
+  function handleMicToggle() {
+    setErrorBanner(null);
+    if (!isListening && voiceState !== 'requesting_permission') {
+      voiceBaseDraftRef.current = draft.trim();
+    }
+    toggleListening();
+  }
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -55,6 +84,9 @@ export function DoubtAssistantSection() {
   async function submitQuestion(rawQuestion: string) {
     const trimmed = rawQuestion.trim();
     if (!trimmed || inFlightRef.current || loading) return;
+
+    if (isListening) stopListening();
+    else resetVoiceState();
 
     inFlightRef.current = true;
     setErrorBanner(null);
@@ -107,6 +139,7 @@ export function DoubtAssistantSection() {
 
   function handleResetChat() {
     if (loading) return;
+    resetVoiceState();
     setMessages([WELCOME_MESSAGE]);
     setDraft('');
     setErrorBanner(null);
@@ -280,8 +313,15 @@ export function DoubtAssistantSection() {
           {/* Input Bar */}
           <form
             onSubmit={handleSubmit}
-            className="border-t border-slate-200/80 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-950/50 sm:px-6"
+            className="space-y-2.5 border-t border-slate-200/80 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-950/50 sm:px-6"
           >
+            <VoiceStatusBanner
+              isSupported={speechSupported}
+              voiceState={voiceState}
+              voiceError={voiceError}
+              onRetry={handleMicToggle}
+              contextLabel="your Binary Search question"
+            />
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
               <label htmlFor="doubt-question-input" className="sr-only">
                 Ask a Binary Search question
@@ -294,21 +334,33 @@ export function DoubtAssistantSection() {
                 onChange={(e) => setDraft(e.target.value)}
                 disabled={loading}
                 maxLength={2000}
-                placeholder="Ask any question about Binary Search (e.g., Why do we use floor((low + high) / 2)?)..."
-                className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 placeholder-slate-400 shadow-2xs transition-colors focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-500"
+                placeholder="Ask or speak any question about Binary Search (e.g., Why do we use floor((low + high) / 2)?)..."
+                className={`w-full rounded-xl border bg-white px-4 py-2.5 text-sm text-slate-900 placeholder-slate-500 shadow-2xs transition-colors focus:ring-2 focus:outline-none disabled:opacity-60 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-400 ${
+                  isListening
+                    ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-600'
+                    : 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/20 dark:border-slate-700'
+                }`}
               />
-              <button
-                type="submit"
-                disabled={loading || draft.trim().length === 0}
-                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition-all hover:bg-blue-700 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
-              >
-                {loading ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Send className="h-3.5 w-3.5" />
-                )}
-                Send
-              </button>
+              <div className="flex shrink-0 items-center gap-2">
+                <VoiceMicButton
+                  isSupported={speechSupported}
+                  voiceState={voiceState}
+                  disabled={loading}
+                  onToggle={handleMicToggle}
+                />
+                <button
+                  type="submit"
+                  disabled={loading || draft.trim().length === 0}
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition-all hover:bg-blue-700 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+                >
+                  {loading ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  Send
+                </button>
+              </div>
             </div>
           </form>
         </div>

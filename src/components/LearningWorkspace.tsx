@@ -7,8 +7,6 @@ import {
   HelpCircle,
   Lightbulb,
   Loader2,
-  Mic,
-  MicOff,
   RotateCcw,
   Send,
   User,
@@ -30,6 +28,7 @@ import {
 import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
 import { ConceptCardPanel } from './ConceptCardPanel';
 import { ReferenceSolutionCard, UnderstandingSummaryCard } from './TutorSummaryCard';
+import { VoiceMicButton, VoiceStatusBanner } from './VoiceMicControls';
 
 interface ChatItem {
   id: string;
@@ -139,9 +138,12 @@ export function LearningWorkspace({ inputRef }: LearningWorkspaceProps) {
 
   const {
     isSupported: speechSupported,
+    voiceState,
+    voiceError,
     isListening,
     stopListening,
     toggleListening,
+    resetVoiceState,
   } = useSpeechRecognition({
     onTranscriptChange: (transcript) => {
       const combined = [voiceBaseDraftRef.current, transcript]
@@ -150,14 +152,11 @@ export function LearningWorkspace({ inputRef }: LearningWorkspaceProps) {
         .slice(0, 2000);
       setDraft(combined);
     },
-    onError: (message) => {
-      setErrorBanner(message);
-    },
   });
 
   function handleMicToggle() {
     setErrorBanner(null);
-    if (!isListening) {
+    if (!isListening && voiceState !== 'requesting_permission') {
       voiceBaseDraftRef.current = draft.trim();
     }
     toggleListening();
@@ -183,6 +182,7 @@ export function LearningWorkspace({ inputRef }: LearningWorkspaceProps) {
     e?.preventDefault();
     if (inFlightRef.current || loading || isCompleted) return;
     if (isListening) stopListening();
+    else resetVoiceState();
 
     inFlightRef.current = true;
     setErrorBanner(null);
@@ -252,7 +252,7 @@ export function LearningWorkspace({ inputRef }: LearningWorkspaceProps) {
 
   async function handleShowSolutionClick() {
     if (inFlightRef.current || loading || isCompleted) return;
-    if (isListening) stopListening();
+    resetVoiceState();
 
     inFlightRef.current = true;
     setErrorBanner(null);
@@ -307,7 +307,7 @@ export function LearningWorkspace({ inputRef }: LearningWorkspaceProps) {
 
   async function handleStartNewRun() {
     if (inFlightRef.current || loading) return;
-    if (isListening) stopListening();
+    resetVoiceState();
 
     inFlightRef.current = true;
     setErrorBanner(null);
@@ -599,19 +599,17 @@ export function LearningWorkspace({ inputRef }: LearningWorkspaceProps) {
                 {!isCompleted ? (
                   <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">
                     <div>
-                      <div className="mb-1.5 flex items-center justify-between">
+                      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                         <label htmlFor="learner-response" className="sr-only">
                           Your Binary Search explanation
                         </label>
-                        {isListening && (
-                          <span
-                            role="status"
-                            className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-medium text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
-                          >
-                            <span className="h-2 w-2 animate-pulse rounded-full bg-rose-500" />
-                            Listening… speak your Binary Search explanation
-                          </span>
-                        )}
+                        <VoiceStatusBanner
+                          isSupported={speechSupported}
+                          voiceState={voiceState}
+                          voiceError={voiceError}
+                          onRetry={handleMicToggle}
+                          contextLabel="your Binary Search explanation"
+                        />
                       </div>
                       <textarea
                         ref={inputRef}
@@ -645,37 +643,12 @@ export function LearningWorkspace({ inputRef }: LearningWorkspaceProps) {
                       </span>
 
                       <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={handleMicToggle}
-                          disabled={loading || !speechSupported}
-                          aria-pressed={isListening}
-                          aria-label={isListening ? 'Stop voice input' : 'Start voice input'}
-                          title={
-                            speechSupported
-                              ? isListening
-                                ? 'Stop voice input'
-                                : 'Answer by speaking'
-                              : 'Voice input is not supported in this browser. Try Chrome, Edge, or Safari.'
-                          }
-                          className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors disabled:opacity-50 ${
-                            isListening
-                              ? 'border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200 dark:hover:bg-rose-900/60'
-                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
-                          }`}
-                        >
-                          {isListening ? (
-                            <>
-                              <MicOff className="h-3.5 w-3.5" aria-hidden="true" />
-                              Stop Mic
-                            </>
-                          ) : (
-                            <>
-                              <Mic className="h-3.5 w-3.5" aria-hidden="true" />
-                              Speak
-                            </>
-                          )}
-                        </button>
+                        <VoiceMicButton
+                          isSupported={speechSupported}
+                          voiceState={voiceState}
+                          disabled={loading}
+                          onToggle={handleMicToggle}
+                        />
 
                         <button
                           type="button"

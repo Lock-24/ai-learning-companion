@@ -13,6 +13,8 @@ import {
   HelpCircle,
   Lightbulb,
   Loader2,
+  Mic,
+  MicOff,
   RotateCcw,
   Send,
   Sparkles,
@@ -36,6 +38,7 @@ import {
   submitTutorTurn,
 } from '../api/tutorClient';
 import { BinarySearchVisualizer } from './BinarySearchVisualizer';
+import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
 
 interface ChatItem {
   id: string;
@@ -152,6 +155,33 @@ export function LearningWorkspace({ inputRef }: LearningWorkspaceProps) {
   const [rulesExpanded, setRulesExpanded] = useState(true);
 
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const voiceBaseDraftRef = useRef('');
+
+  const {
+    isSupported: speechSupported,
+    isListening,
+    stopListening,
+    toggleListening,
+  } = useSpeechRecognition({
+    onTranscriptChange: (transcript) => {
+      const combined = [voiceBaseDraftRef.current, transcript]
+        .filter(Boolean)
+        .join(' ')
+        .slice(0, 2000);
+      setDraft(combined);
+    },
+    onError: (message) => {
+      setErrorBanner(message);
+    },
+  });
+
+  function handleMicToggle() {
+    setErrorBanner(null);
+    if (!isListening) {
+      voiceBaseDraftRef.current = draft.trim();
+    }
+    toggleListening();
+  }
 
   useEffect(() => {
     void fetchHealthStatus()
@@ -170,6 +200,7 @@ export function LearningWorkspace({ inputRef }: LearningWorkspaceProps) {
   async function handleSubmit(e?: FormEvent) {
     e?.preventDefault();
     if (loading || isCompleted) return;
+    if (isListening) stopListening();
 
     setErrorBanner(null);
     const submittedText = draft;
@@ -238,6 +269,7 @@ export function LearningWorkspace({ inputRef }: LearningWorkspaceProps) {
 
   async function handleShowSolutionClick() {
     if (loading || isCompleted) return;
+    if (isListening) stopListening();
     setErrorBanner(null);
     setLoading(true);
 
@@ -289,6 +321,7 @@ export function LearningWorkspace({ inputRef }: LearningWorkspaceProps) {
 
   async function handleStartNewRun() {
     if (loading) return;
+    if (isListening) stopListening();
     setErrorBanner(null);
     setLoading(true);
 
@@ -820,9 +853,17 @@ export function LearningWorkspace({ inputRef }: LearningWorkspaceProps) {
                 {!isCompleted ? (
                   <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3">
                     <div>
-                      <label htmlFor="learner-response" className="sr-only">
-                        Your Binary Search explanation
-                      </label>
+                      <div className="mb-1.5 flex items-center justify-between">
+                        <label htmlFor="learner-response" className="sr-only">
+                          Your Binary Search explanation
+                        </label>
+                        {isListening && (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-medium text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+                            <span className="h-2 w-2 animate-pulse rounded-full bg-rose-500" />
+                            Listening… speak your Binary Search explanation
+                          </span>
+                        )}
+                      </div>
                       <textarea
                         ref={inputRef}
                         id="learner-response"
@@ -832,8 +873,12 @@ export function LearningWorkspace({ inputRef }: LearningWorkspaceProps) {
                         onKeyDown={handleKeyDown}
                         disabled={loading}
                         maxLength={2000}
-                        placeholder="Write your Binary Search trace here (e.g., initial low/high, each mid index and value, boundary updates, final index, and middle elements inspected)..."
-                        className="w-full resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 shadow-2xs transition-colors focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-500"
+                        placeholder="Write or speak your Binary Search trace here (e.g., initial low/high, each mid index and value, boundary updates, final index, and middle elements inspected)..."
+                        className={`w-full resize-none rounded-xl border bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder-slate-400 shadow-2xs transition-colors focus:ring-2 focus:outline-none disabled:opacity-60 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-500 ${
+                          isListening
+                            ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 dark:border-rose-600'
+                            : 'border-slate-200 focus:border-blue-500 focus:ring-blue-500/20 dark:border-slate-700'
+                        }`}
                       />
                     </div>
 
@@ -843,6 +888,38 @@ export function LearningWorkspace({ inputRef }: LearningWorkspaceProps) {
                       </span>
 
                       <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleMicToggle}
+                          disabled={loading || !speechSupported}
+                          aria-pressed={isListening}
+                          aria-label={isListening ? 'Stop voice input' : 'Start voice input'}
+                          title={
+                            speechSupported
+                              ? isListening
+                                ? 'Stop voice input'
+                                : 'Answer by speaking'
+                              : 'Voice input is not supported in this browser. Try Chrome, Edge, or Safari.'
+                          }
+                          className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors disabled:opacity-50 ${
+                            isListening
+                              ? 'border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200 dark:hover:bg-rose-900/60'
+                              : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+                          }`}
+                        >
+                          {isListening ? (
+                            <>
+                              <MicOff className="h-3.5 w-3.5" />
+                              Stop Mic
+                            </>
+                          ) : (
+                            <>
+                              <Mic className="h-3.5 w-3.5" />
+                              Speak
+                            </>
+                          )}
+                        </button>
+
                         <button
                           type="button"
                           onClick={() => void handleShowSolutionClick()}
